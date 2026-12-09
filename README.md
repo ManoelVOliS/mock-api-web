@@ -38,16 +38,40 @@ Inspirado no melhor do **Mocki**, **Mockfly**, **Mockonline** e **Postman**, o *
 
 ---
 
-## Como Rodar Localmente
+## Como Rodar Localmente (100% Privado no seu PC)
+
+### Opção 1 — Docker Compose (Recomendado)
+Sobe o app em modo produção com banco SQLite salvo em `./data/mockapi.db` (persiste entre restarts):
 
 ```bash
 git clone https://github.com/ManoelVOliS/mock-api-web.git
 cd mock-api-web
+docker compose up -d
+```
+
+Acesse **http://localhost:3000**.
+
+### Opção 2 — Executável / CLI Nativo (`mockapi`)
+Instala o comando `mockapi` globalmente no seu PC, salvando todos os dados em `~/.mockapi-studio/mockapi.db` (armazenamento local, zero nuvem) e abrindo o navegador automaticamente:
+
+```bash
+npm install
+npm run build
+npm link
+
+# Agora basta rodar de qualquer pasta:
+mockapi
+# Ou em outra porta:
+mockapi --port 4000
+```
+
+### Opção 3 — Modo Desenvolvimento
+```bash
 npm install
 npm run dev
 ```
 
-Abra **http://localhost:3000**. O banco SQLite (`local.db`) e um projeto de exemplo (**Demo Store API**) são criados automaticamente na primeira abertura.
+Abra **http://localhost:3000**. O banco SQLite e o projeto de exemplo (**Demo Store API**) são criados automaticamente na primeira abertura.
 
 ---
 

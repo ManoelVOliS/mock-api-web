@@ -2,10 +2,14 @@
   "name": "mock-api-web",
   "version": "0.1.0",
   "private": true,
+  "bin": {
+    "mockapi": "./bin/mockapi.mjs"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:local": "node ./bin/mockapi.mjs",
     "lint": "eslint"
   },
   "dependencies": {

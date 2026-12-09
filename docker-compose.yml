@@ -1,0 +1,14 @@
+services:
+  mock-api-studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mock-api-studio
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=file:/app/data/mockapi.db
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
