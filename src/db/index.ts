@@ -20,6 +20,7 @@ export async function ensureDb() {
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       proxy_target_url TEXT NOT NULL DEFAULT '',
+      network_profile TEXT NOT NULL DEFAULT 'normal',
       created_at INTEGER NOT NULL
     );
 
@@ -34,6 +35,7 @@ export async function ensureDb() {
       headers_json TEXT NOT NULL DEFAULT '{"Content-Type": "application/json"}',
       response_body TEXT NOT NULL DEFAULT '{}',
       rules_json TEXT NOT NULL DEFAULT '[]',
+      required_fields TEXT NOT NULL DEFAULT '',
       enabled INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
@@ -88,6 +90,22 @@ export async function ensureDb() {
   try {
     await client.execute(
       `ALTER TABLE endpoints ADD COLUMN error_rate INTEGER NOT NULL DEFAULT 0`
+    );
+  } catch {
+    // Column already exists
+  }
+
+  try {
+    await client.execute(
+      `ALTER TABLE endpoints ADD COLUMN required_fields TEXT NOT NULL DEFAULT ''`
+    );
+  } catch {
+    // Column already exists
+  }
+
+  try {
+    await client.execute(
+      `ALTER TABLE projects ADD COLUMN network_profile TEXT NOT NULL DEFAULT 'normal'`
     );
   } catch {
     // Column already exists

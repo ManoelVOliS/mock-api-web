@@ -37,6 +37,15 @@ function isBlockedProxyHost(urlString: string): boolean {
   }
 }
 
+function getNestedValue(obj: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((acc, key) => {
+    if (acc && typeof acc === "object" && key in (acc as Record<string, unknown>)) {
+      return (acc as Record<string, unknown>)[key];
+    }
+    return undefined;
+  }, obj);
+}
+
 async function handleMockRequest(
   request: NextRequest,
   context: { params: Promise<{ projectId: string; slug?: string[] }> }
@@ -58,6 +67,34 @@ async function handleMockRequest(
     return NextResponse.json(
       { error: "Projeto mock não encontrado", projectId },
       { status: 404, headers: CORS_HEADERS }
+    );
+  }
+
+  // Global Project Network Profile: Offline
+  if (project.networkProfile === "offline") {
+    const durationMs = Date.now() - start;
+    await db.insert(requestLogs).values({
+      id: nanoid(10),
+      projectId,
+      endpointId: null,
+      method,
+      path: actualPath,
+      statusCode: 503,
+      durationMs,
+      requestHeadersJson: "{}",
+      requestBody: null,
+      queryJson: "{}",
+      createdAt: new Date(),
+    });
+    return NextResponse.json(
+      {
+        error: "Serviço indisponível (Perfil Global: Offline)",
+        profile: "offline",
+      },
+      {
+        status: 503,
+        headers: { ...CORS_HEADERS, "X-Mock-Profile": "offline" },
+      }
     );
   }
 
@@ -261,14 +298,24 @@ async function handleMockRequest(
     );
   }
 
-  if (matchedEndpoint.delayMs > 0) {
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.min(matchedEndpoint.delayMs, 10000))
-    );
+  // Apply endpoint delay + Global Network Profile delay
+  const profileExtraDelay =
+    project.networkProfile === "slow"
+      ? 1500
+      : project.networkProfile === "chaos"
+      ? 400
+      : 0;
+  const totalDelay = Math.min(10000, (matchedEndpoint.delayMs || 0) + profileExtraDelay);
+  if (totalDelay > 0) {
+    await new Promise((resolve) => setTimeout(resolve, totalDelay));
   }
 
-  // Chaos / Flaky Mode: randomly fail with 503 based on errorRate (0-100%)
-  if (matchedEndpoint.errorRate > 0 && Math.random() * 100 < matchedEndpoint.errorRate) {
+  // Chaos / Flaky Mode (endpoint errorRate or global "chaos" profile >= 30%)
+  const effectiveErrorRate = Math.max(
+    matchedEndpoint.errorRate || 0,
+    project.networkProfile === "chaos" ? 30 : 0
+  );
+  if (effectiveErrorRate > 0 && Math.random() * 100 < effectiveErrorRate) {
     const durationMs = Date.now() - start;
     await db.insert(requestLogs).values({
       id: nanoid(10),
@@ -287,7 +334,8 @@ async function handleMockRequest(
     return NextResponse.json(
       {
         error: "Chaos Mode: falha simulada",
-        errorRate: matchedEndpoint.errorRate,
+        errorRate: effectiveErrorRate,
+        profile: project.networkProfile,
         endpointId: matchedEndpoint.id,
       },
       {
@@ -295,6 +343,59 @@ async function handleMockRequest(
         headers: { ...CORS_HEADERS, "X-Mock-Chaos": "true" },
       }
     );
+  }
+
+  // Request Body Validation (422 Unprocessable Entity)
+  if (
+    (method === "POST" || method === "PUT" || method === "PATCH") &&
+    matchedEndpoint.requiredFields &&
+    matchedEndpoint.requiredFields.trim()
+  ) {
+    const requiredList = matchedEndpoint.requiredFields
+      .split(",")
+      .map((f) => f.trim())
+      .filter(Boolean);
+
+    let parsedBody: unknown = null;
+    try {
+      parsedBody = reqBodyText ? JSON.parse(reqBodyText) : null;
+    } catch {
+      parsedBody = null;
+    }
+
+    const missingFields = requiredList.filter((field) => {
+      const val = getNestedValue(parsedBody, field);
+      return val === undefined || val === null || val === "";
+    });
+
+    if (missingFields.length > 0) {
+      const durationMs = Date.now() - start;
+      await db.insert(requestLogs).values({
+        id: nanoid(10),
+        projectId,
+        endpointId: matchedEndpoint.id,
+        method,
+        path: actualPath,
+        statusCode: 422,
+        durationMs,
+        requestHeadersJson: JSON.stringify(reqHeadersObj),
+        requestBody: reqBodyText,
+        queryJson: JSON.stringify(queryObj),
+        createdAt: new Date(),
+      });
+
+      return NextResponse.json(
+        {
+          error: "Validation failed",
+          message: "Campos obrigatórios ausentes no body JSON",
+          missingFields,
+        },
+        {
+          status: 422,
+          headers: { ...CORS_HEADERS, "X-Mock-Validation": "failed" },
+        }
+      );
+    }
   }
 
   const responseHeaders = new Headers(CORS_HEADERS);

@@ -5,6 +5,7 @@ export const projects = sqliteTable("projects", {
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   proxyTargetUrl: text("proxy_target_url").notNull().default(""),
+  networkProfile: text("network_profile").notNull().default("normal"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
 });
 
@@ -23,6 +24,7 @@ export const endpoints = sqliteTable("endpoints", {
     .default('{"Content-Type": "application/json"}'),
   responseBody: text("response_body").notNull().default("{}"),
   rulesJson: text("rules_json").notNull().default("[]"),
+  requiredFields: text("required_fields").notNull().default(""),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),

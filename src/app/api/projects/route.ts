@@ -105,6 +105,7 @@ export async function GET() {
         name: projects.name,
         description: projects.description,
         proxyTargetUrl: projects.proxyTargetUrl,
+        networkProfile: projects.networkProfile,
         createdAt: projects.createdAt,
         endpointCount: sql<number>`count(${endpoints.id})`.as("endpoint_count"),
       })

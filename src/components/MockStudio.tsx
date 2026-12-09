@@ -29,12 +29,14 @@ import JsonHighlight from "./JsonHighlight";
 import CollectionsPanel, { CollectionItem } from "./CollectionsPanel";
 import CustomSelect from "./CustomSelect";
 import GuideModal from "./GuideModal";
+import { generateTsAndZod } from "@/lib/code-gen";
 
 interface ProjectItem {
   id: string;
   name: string;
   description: string;
   proxyTargetUrl?: string;
+  networkProfile?: string;
   createdAt: string;
   endpointCount?: number;
 }
@@ -50,6 +52,7 @@ interface EndpointItem {
   headersJson: string;
   responseBody: string;
   rulesJson?: string;
+  requiredFields?: string;
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -212,6 +215,7 @@ export default function MockStudio() {
   );
   const [responseBody, setResponseBody] = useState('{\n  "ok": true\n}');
   const [rules, setRules] = useState<MockRuleItem[]>([]);
+  const [requiredFields, setRequiredFields] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [editorTab, setEditorTab] = useState<"body" | "rules" | "headers" | "snippets">("body");
   const [saving, setSaving] = useState(false);
@@ -324,6 +328,7 @@ export default function MockStudio() {
     } catch {
       setRules([]);
     }
+    setRequiredFields(activeEndpoint.requiredFields || "");
     setEnabled(activeEndpoint.enabled);
     setTestPathOverride(activeEndpoint.path.replace(/:([a-zA-Z0-9_]+)/g, "123"));
     setTestResult(null);
@@ -340,6 +345,7 @@ export default function MockStudio() {
       headersJson !== activeEndpoint.headersJson ||
       responseBody !== activeEndpoint.responseBody ||
       JSON.stringify(rules) !== (activeEndpoint.rulesJson || "[]") ||
+      requiredFields !== (activeEndpoint.requiredFields || "") ||
       enabled !== activeEndpoint.enabled
     );
   }, [
@@ -352,6 +358,7 @@ export default function MockStudio() {
     headersJson,
     responseBody,
     rules,
+    requiredFields,
     enabled,
   ]);
 
@@ -420,6 +427,20 @@ export default function MockStudio() {
     () => projects.find((p) => p.id === activeProjectId) || null,
     [projects, activeProjectId]
   );
+
+  const handleChangeNetworkProfile = async (profile: string) => {
+    if (!activeProjectId) return;
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === activeProjectId ? { ...p, networkProfile: profile } : p
+      )
+    );
+    await fetch(`/api/projects/${activeProjectId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ networkProfile: profile }),
+    });
+  };
 
   const handleSaveProxy = async () => {
     if (!activeProjectId || savingProxy) return;
@@ -670,6 +691,7 @@ export default function MockStudio() {
           headersJson,
           responseBody,
           rulesJson: JSON.stringify(rules),
+          requiredFields,
           enabled,
         }),
       });
@@ -695,6 +717,7 @@ export default function MockStudio() {
     headersJson,
     responseBody,
     rules,
+    requiredFields,
     enabled,
   ]);
 
@@ -799,6 +822,11 @@ export default function MockStudio() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleSaveEndpoint, handleTestEndpoint]);
+
+  const tsAndZod = useMemo(
+    () => generateTsAndZod(path, responseBody),
+    [path, responseBody]
+  );
 
   const curlSnippet = `curl -X ${method} "${testUrl || fullMockUrl}" \\\n  -H "Content-Type: application/json"${
     method !== "GET" && method !== "DELETE"
@@ -937,6 +965,22 @@ export default function MockStudio() {
               Testar
             </span>
           </div>
+
+          {activeProject && (
+            <CustomSelect
+              size="sm"
+              value={activeProject.networkProfile || "normal"}
+              onChange={handleChangeNetworkProfile}
+              options={[
+                { value: "normal", label: "Normal", dotClassName: "bg-emerald-400" },
+                { value: "slow", label: "3G Lento", sublabel: "+1.5s", dotClassName: "bg-amber-400" },
+                { value: "chaos", label: "Caos", sublabel: "30% erro", dotClassName: "bg-rose-400" },
+                { value: "offline", label: "Offline", sublabel: "503", dotClassName: "bg-zinc-500" },
+              ]}
+              className="w-[106px]"
+              menuClassName="min-w-[175px]"
+            />
+          )}
 
           <button
             onClick={() => setGuideOpen(true)}
@@ -1357,6 +1401,21 @@ export default function MockStudio() {
                     Ativo
                   </label>
                 </div>
+
+                {(method === "POST" || method === "PUT" || method === "PATCH") && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-zinc-500 shrink-0">
+                      Obrigatórios (422)
+                    </span>
+                    <input
+                      type="text"
+                      value={requiredFields}
+                      onChange={(e) => setRequiredFields(e.target.value)}
+                      placeholder="Ex: name, email, price (separados por vírgula)"
+                      className="flex-1 h-7 rounded border border-zinc-800 bg-zinc-900/60 px-2.5 text-xs font-mono text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Editor Tabs */}
@@ -1699,6 +1758,40 @@ export default function MockStudio() {
                       </div>
                       <pre className="text-[11px] font-mono text-zinc-400 overflow-x-auto whitespace-pre-wrap leading-5">
                         {fetchSnippet}
+                      </pre>
+                    </div>
+
+                    <div className="rounded-md border border-zinc-800/80 bg-zinc-950 p-3.5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-medium text-zinc-300">
+                          TypeScript Interface
+                        </span>
+                        <button
+                          onClick={() => copyText("ts", tsAndZod.ts)}
+                          className="text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                        >
+                          {copiedKey === "ts" ? "Copiado" : "Copiar"}
+                        </button>
+                      </div>
+                      <pre className="text-[11px] font-mono text-sky-300/90 overflow-x-auto whitespace-pre-wrap leading-5">
+                        {tsAndZod.ts}
+                      </pre>
+                    </div>
+
+                    <div className="rounded-md border border-zinc-800/80 bg-zinc-950 p-3.5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-medium text-zinc-300">
+                          Zod Schema
+                        </span>
+                        <button
+                          onClick={() => copyText("zod", tsAndZod.zod)}
+                          className="text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                        >
+                          {copiedKey === "zod" ? "Copiado" : "Copiar"}
+                        </button>
+                      </div>
+                      <pre className="text-[11px] font-mono text-emerald-300/90 overflow-x-auto whitespace-pre-wrap leading-5">
+                        {tsAndZod.zod}
                       </pre>
                     </div>
                   </div>

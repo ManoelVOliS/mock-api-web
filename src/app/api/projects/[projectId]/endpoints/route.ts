@@ -55,6 +55,8 @@ export async function POST(
         : JSON.stringify({ ok: true, message: "Hello from Mock API!" }, null, 2);
     const rulesJson =
       typeof body?.rulesJson === "string" ? body.rulesJson : "[]";
+    const requiredFields =
+      typeof body?.requiredFields === "string" ? body.requiredFields.trim() : "";
     const enabled = body?.enabled !== false;
 
     const now = new Date();
@@ -69,6 +71,7 @@ export async function POST(
       headersJson,
       responseBody,
       rulesJson,
+      requiredFields,
       enabled,
       createdAt: now,
       updatedAt: now,

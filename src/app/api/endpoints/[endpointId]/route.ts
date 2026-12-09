@@ -47,6 +47,9 @@ export async function PATCH(
     if (body?.rulesJson !== undefined) {
       updates.rulesJson = String(body.rulesJson);
     }
+    if (body?.requiredFields !== undefined) {
+      updates.requiredFields = String(body.requiredFields).trim();
+    }
     if (body?.enabled !== undefined) {
       updates.enabled = Boolean(body.enabled);
     }

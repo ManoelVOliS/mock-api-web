@@ -57,6 +57,11 @@ export async function PATCH(
       body?.proxyTargetUrl !== undefined
         ? String(body.proxyTargetUrl).trim().replace(/\/+$/, "")
         : undefined;
+    const networkProfile =
+      body?.networkProfile !== undefined &&
+      ["normal", "slow", "chaos", "offline"].includes(String(body.networkProfile))
+        ? String(body.networkProfile)
+        : undefined;
 
     if (name !== undefined && !name) {
       return NextResponse.json({ error: "Nome inválido" }, { status: 400 });
@@ -66,6 +71,7 @@ export async function PATCH(
     if (name !== undefined) updates.name = name;
     if (description !== undefined) updates.description = description;
     if (proxyTargetUrl !== undefined) updates.proxyTargetUrl = proxyTargetUrl;
+    if (networkProfile !== undefined) updates.networkProfile = networkProfile;
 
     await db.update(projects).set(updates).where(eq(projects.id, projectId));
 
