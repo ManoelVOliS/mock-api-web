@@ -29,6 +29,7 @@ import JsonHighlight from "./JsonHighlight";
 import CollectionsPanel, { CollectionItem } from "./CollectionsPanel";
 import CustomSelect from "./CustomSelect";
 import GuideModal from "./GuideModal";
+import RunnerModal from "./RunnerModal";
 import { generateTsAndZod } from "@/lib/code-gen";
 
 interface ProjectItem {
@@ -53,6 +54,9 @@ interface EndpointItem {
   responseBody: string;
   rulesJson?: string;
   requiredFields?: string;
+  webhookUrl?: string;
+  webhookDelayMs?: number;
+  webhookBody?: string;
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -91,6 +95,7 @@ const METHOD_COLORS: Record<string, string> = {
   PUT: "text-sky-400",
   PATCH: "text-violet-400",
   DELETE: "text-rose-400",
+  WEBHOOK: "text-cyan-400",
 };
 
 const METHOD_DOTS: Record<string, string> = {
@@ -201,8 +206,21 @@ export default function MockStudio() {
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
 
-  // Guide modal
+  // Guide & Runner modals
   const [guideOpen, setGuideOpen] = useState(false);
+  const [runnerOpen, setRunnerOpen] = useState(false);
+
+  // Environments (localStorage, Bruno-style {{var}})
+  const [envOpen, setEnvOpen] = useState(false);
+  const [envVarsText, setEnvVarsText] = useState(
+    '{\n  "token": "demo-token-123",\n  "externalApi": "https://jsonplaceholder.typicode.com"\n}'
+  );
+
+  // Tester Auth Helper & Asserts
+  const [authType, setAuthType] = useState<"none" | "bearer" | "apikey">("none");
+  const [authToken, setAuthToken] = useState("{{token}}");
+  const [assertExpectedStatus, setAssertExpectedStatus] = useState("");
+  const [assertMaxMs, setAssertMaxMs] = useState("");
 
   // Editor state
   const [method, setMethod] = useState("GET");
@@ -216,8 +234,15 @@ export default function MockStudio() {
   const [responseBody, setResponseBody] = useState('{\n  "ok": true\n}');
   const [rules, setRules] = useState<MockRuleItem[]>([]);
   const [requiredFields, setRequiredFields] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [webhookDelayMs, setWebhookDelayMs] = useState(1500);
+  const [webhookBody, setWebhookBody] = useState(
+    '{\n  "event": "completed",\n  "id": "{{uuid}}",\n  "timestamp": "{{isoDate}}"\n}'
+  );
   const [enabled, setEnabled] = useState(true);
-  const [editorTab, setEditorTab] = useState<"body" | "rules" | "headers" | "snippets">("body");
+  const [editorTab, setEditorTab] = useState<
+    "body" | "rules" | "webhook" | "headers" | "snippets"
+  >("body");
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -329,6 +354,12 @@ export default function MockStudio() {
       setRules([]);
     }
     setRequiredFields(activeEndpoint.requiredFields || "");
+    setWebhookUrl(activeEndpoint.webhookUrl || "");
+    setWebhookDelayMs(activeEndpoint.webhookDelayMs ?? 1500);
+    setWebhookBody(
+      activeEndpoint.webhookBody ||
+        '{\n  "event": "completed",\n  "id": "{{uuid}}",\n  "timestamp": "{{isoDate}}"\n}'
+    );
     setEnabled(activeEndpoint.enabled);
     setTestPathOverride(activeEndpoint.path.replace(/:([a-zA-Z0-9_]+)/g, "123"));
     setTestResult(null);
@@ -346,6 +377,9 @@ export default function MockStudio() {
       responseBody !== activeEndpoint.responseBody ||
       JSON.stringify(rules) !== (activeEndpoint.rulesJson || "[]") ||
       requiredFields !== (activeEndpoint.requiredFields || "") ||
+      webhookUrl !== (activeEndpoint.webhookUrl || "") ||
+      webhookDelayMs !== (activeEndpoint.webhookDelayMs ?? 1500) ||
+      webhookBody !== (activeEndpoint.webhookBody || "") ||
       enabled !== activeEndpoint.enabled
     );
   }, [
@@ -359,6 +393,9 @@ export default function MockStudio() {
     responseBody,
     rules,
     requiredFields,
+    webhookUrl,
+    webhookDelayMs,
+    webhookBody,
     enabled,
   ]);
 
@@ -377,12 +414,37 @@ export default function MockStudio() {
     return `${origin}/api/m/${activeProjectId}${cleanPath}`;
   }, [origin, activeProjectId, path]);
 
+  const envMap = useMemo<Record<string, string>>(() => {
+    try {
+      const parsed = JSON.parse(envVarsText);
+      if (parsed && typeof parsed === "object") {
+        const out: Record<string, string> = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          out[k] = String(v);
+        }
+        return out;
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+    return {};
+  }, [envVarsText]);
+
+  const interpolateEnv = useCallback(
+    (input: string) =>
+      input.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (full, key: string) =>
+        key in envMap ? envMap[key] : full
+      ),
+    [envMap]
+  );
+
   const testUrl = useMemo(() => {
+    const raw = interpolateEnv((testPathOverride || path).trim());
+    if (/^https?:\/\//i.test(raw)) return raw;
     if (!activeProjectId) return "";
-    const p = (testPathOverride || path).trim();
-    const cleanPath = p.startsWith("/") ? p : `/${p}`;
+    const cleanPath = raw.startsWith("/") ? raw : `/${raw}`;
     return `${origin}/api/m/${activeProjectId}${cleanPath}`;
-  }, [origin, activeProjectId, testPathOverride, path]);
+  }, [origin, activeProjectId, testPathOverride, path, interpolateEnv]);
 
   const copyText = (key: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -692,6 +754,9 @@ export default function MockStudio() {
           responseBody,
           rulesJson: JSON.stringify(rules),
           requiredFields,
+          webhookUrl,
+          webhookDelayMs,
+          webhookBody,
           enabled,
         }),
       });
@@ -718,6 +783,9 @@ export default function MockStudio() {
     responseBody,
     rules,
     requiredFields,
+    webhookUrl,
+    webhookDelayMs,
+    webhookBody,
     enabled,
   ]);
 
@@ -748,42 +816,88 @@ export default function MockStudio() {
     const started = performance.now();
     try {
       const headers: Record<string, string> = {};
+      if (authType === "bearer" && authToken.trim()) {
+        headers["Authorization"] = `Bearer ${interpolateEnv(authToken.trim())}`;
+      } else if (authType === "apikey" && authToken.trim()) {
+        headers["X-API-Key"] = interpolateEnv(authToken.trim());
+      }
       if (testHeaderKey.trim()) {
-        headers[testHeaderKey.trim()] = testHeaderVal;
+        headers[testHeaderKey.trim()] = interpolateEnv(testHeaderVal);
       }
-      const init: RequestInit = { method, headers };
-      if (method !== "GET" && method !== "DELETE") {
-        headers["Content-Type"] = "application/json";
-        init.body = testReqBody;
-      }
-      const res = await fetch(testUrl, init);
-      const durationMs = Math.round(performance.now() - started);
-      const raw = await res.text();
-      const bytes = new TextEncoder().encode(raw).length;
 
-      const resHeaders: Record<string, string> = {};
-      res.headers.forEach((v, k) => {
-        resHeaders[k] = v;
-      });
+      const isExternal =
+        /^https?:\/\//i.test(testUrl) && !testUrl.startsWith(origin);
 
-      let formatted = raw;
-      let isJson = false;
-      try {
-        formatted = JSON.stringify(JSON.parse(raw), null, 2);
-        isJson = true;
-      } catch {
-        // plain text
-      }
-      setTestResult({
-        status: res.status,
-        durationMs,
-        bytes,
-        body: formatted,
-        isJson,
-        headers: resHeaders,
-      });
-      if (activeProjectId) {
-        loadProjectDetails(activeProjectId);
+      if (isExternal) {
+        if (method !== "GET" && method !== "DELETE") {
+          headers["Content-Type"] = "application/json";
+        }
+        const proxyRes = await fetch("/api/client-proxy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: testUrl,
+            method,
+            headers,
+            body:
+              method !== "GET" && method !== "DELETE"
+                ? interpolateEnv(testReqBody)
+                : undefined,
+          }),
+        });
+        const data = await proxyRes.json();
+        const raw = typeof data.body === "string" ? data.body : JSON.stringify(data);
+        let formatted = raw;
+        let isJson = false;
+        try {
+          formatted = JSON.stringify(JSON.parse(raw), null, 2);
+          isJson = true;
+        } catch {
+          // plain text
+        }
+        setTestResult({
+          status: data.status ?? proxyRes.status,
+          durationMs: data.durationMs ?? Math.round(performance.now() - started),
+          bytes: data.bytes ?? new TextEncoder().encode(raw).length,
+          body: formatted,
+          isJson,
+          headers: data.headers || {},
+        });
+      } else {
+        const init: RequestInit = { method, headers };
+        if (method !== "GET" && method !== "DELETE") {
+          headers["Content-Type"] = "application/json";
+          init.body = interpolateEnv(testReqBody);
+        }
+        const res = await fetch(testUrl, init);
+        const durationMs = Math.round(performance.now() - started);
+        const raw = await res.text();
+        const bytes = new TextEncoder().encode(raw).length;
+
+        const resHeaders: Record<string, string> = {};
+        res.headers.forEach((v, k) => {
+          resHeaders[k] = v;
+        });
+
+        let formatted = raw;
+        let isJson = false;
+        try {
+          formatted = JSON.stringify(JSON.parse(raw), null, 2);
+          isJson = true;
+        } catch {
+          // plain text
+        }
+        setTestResult({
+          status: res.status,
+          durationMs,
+          bytes,
+          body: formatted,
+          isJson,
+          headers: resHeaders,
+        });
+        if (activeProjectId) {
+          loadProjectDetails(activeProjectId);
+        }
       }
     } catch (err) {
       setTestResult({
@@ -804,6 +918,10 @@ export default function MockStudio() {
     testReqBody,
     testHeaderKey,
     testHeaderVal,
+    authType,
+    authToken,
+    origin,
+    interpolateEnv,
     activeProjectId,
     loadProjectDetails,
   ]);
@@ -981,6 +1099,24 @@ export default function MockStudio() {
               menuClassName="min-w-[175px]"
             />
           )}
+
+          <button
+            onClick={() => setRunnerOpen(true)}
+            disabled={!activeProjectId || endpoints.length === 0}
+            className="h-7 px-2.5 inline-flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs text-zinc-300 disabled:opacity-40 cursor-pointer"
+            title="Executar todas as rotas ou exportar .bru"
+          >
+            <Play className="h-3 w-3" />
+            Runner
+          </button>
+
+          <button
+            onClick={() => setEnvOpen(true)}
+            className="h-7 px-2.5 inline-flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs text-zinc-300 cursor-pointer"
+            title="Variáveis de ambiente ({{token}}, {{externalApi}})"
+          >
+            Env
+          </button>
 
           <button
             onClick={() => setGuideOpen(true)}
@@ -1442,6 +1578,16 @@ export default function MockStudio() {
                     Regras{rules.length > 0 ? ` (${rules.length})` : ""}
                   </button>
                   <button
+                    onClick={() => setEditorTab("webhook")}
+                    className={`py-2.5 text-xs font-medium border-b transition-colors cursor-pointer ${
+                      editorTab === "webhook"
+                        ? "border-zinc-100 text-zinc-100"
+                        : "border-transparent text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    Webhook{webhookUrl.trim() ? " ●" : ""}
+                  </button>
+                  <button
                     onClick={() => setEditorTab("headers")}
                     className={`py-2.5 text-xs font-medium border-b transition-colors cursor-pointer ${
                       editorTab === "headers"
@@ -1713,6 +1859,48 @@ export default function MockStudio() {
                   </div>
                 )}
 
+                {editorTab === "webhook" && (
+                  <div className="flex-1 flex flex-col gap-3 min-h-0">
+                    <p className="text-xs text-zinc-500">
+                      Dispara um <code className="text-zinc-300">POST</code> assíncrono para a URL abaixo após responder este endpoint (ideal para simular callbacks de Pix, Stripe e filas).
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <input
+                        type="url"
+                        value={webhookUrl}
+                        onChange={(e) => setWebhookUrl(e.target.value)}
+                        placeholder="https://webhook.site/seu-id"
+                        className="sm:col-span-9 h-8 rounded-md border border-zinc-800 bg-zinc-900/70 px-2.5 text-xs font-mono text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                      />
+                      <div className="sm:col-span-3 relative">
+                        <input
+                          type="number"
+                          min={0}
+                          max={10000}
+                          step={250}
+                          value={webhookDelayMs}
+                          onChange={(e) => setWebhookDelayMs(Number(e.target.value) || 0)}
+                          className="w-full h-8 rounded-md border border-zinc-800 bg-zinc-900/70 pl-2.5 pr-7 text-xs font-mono tabular-nums text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                        />
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">
+                          ms
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex-1 flex flex-col gap-1 min-h-0">
+                      <span className="text-[11px] text-zinc-500">
+                        Payload JSON do Webhook (aceita Faker e {"{{uuid}}"})
+                      </span>
+                      <textarea
+                        value={webhookBody}
+                        onChange={(e) => setWebhookBody(e.target.value)}
+                        spellCheck={false}
+                        className="flex-1 w-full rounded-md border border-zinc-800/80 bg-zinc-950 p-3 text-xs font-mono text-zinc-200 leading-5 focus:border-zinc-600 focus:outline-none resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 {editorTab === "headers" && (
                   <div className="flex-1 flex flex-col gap-2 min-h-0">
                     <p className="text-xs text-zinc-500">
@@ -1860,18 +2048,93 @@ export default function MockStudio() {
                   type="text"
                   value={testPathOverride}
                   onChange={(e) => setTestPathOverride(e.target.value)}
-                  placeholder="/products/42"
+                  placeholder="/products/42 ou https://api.real.com/..."
                   className="flex-1 min-w-0 h-9 rounded-md border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-mono text-zinc-100 focus:border-zinc-600 focus:outline-none"
                 />
                 <button
                   onClick={handleTestEndpoint}
-                  disabled={testing || !activeEndpoint}
+                  disabled={testing || (!activeEndpoint && !/^https?:\/\//i.test(testUrl))}
                   className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-medium disabled:opacity-40 cursor-pointer shrink-0"
                 >
                   <Play className="h-3 w-3 fill-current" />
                   {testing ? "Enviando..." : "Enviar"}
                 </button>
               </div>
+
+              {/* Auth Helper (Bruno-style) */}
+              <div className="flex items-center gap-2">
+                <CustomSelect
+                  size="sm"
+                  value={authType}
+                  onChange={(val) => setAuthType(val as "none" | "bearer" | "apikey")}
+                  options={[
+                    { value: "none", label: "Sem Auth" },
+                    { value: "bearer", label: "Bearer" },
+                    { value: "apikey", label: "API Key" },
+                  ]}
+                  className="w-[100px] shrink-0"
+                  menuClassName="min-w-[120px]"
+                />
+                {authType !== "none" && (
+                  <input
+                    type="text"
+                    value={authToken}
+                    onChange={(e) => setAuthToken(e.target.value)}
+                    placeholder={authType === "bearer" ? "{{token}}" : "Sua API Key"}
+                    className="flex-1 h-7 rounded-md border border-zinc-800/80 bg-zinc-900/50 px-2.5 text-[11px] font-mono text-zinc-200 focus:border-zinc-600 focus:outline-none"
+                  />
+                )}
+                <input
+                  type="text"
+                  value={assertExpectedStatus}
+                  onChange={(e) => setAssertExpectedStatus(e.target.value)}
+                  placeholder="Assert HTTP"
+                  title="Status esperado (ex: 200)"
+                  className="w-24 h-7 rounded-md border border-zinc-800/80 bg-zinc-900/50 px-2 text-[11px] font-mono text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={assertMaxMs}
+                  onChange={(e) => setAssertMaxMs(e.target.value)}
+                  placeholder="Max ms"
+                  title="Latência máxima em ms (ex: 500)"
+                  className="w-20 h-7 rounded-md border border-zinc-800/80 bg-zinc-900/50 px-2 text-[11px] font-mono text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
+                />
+              </div>
+
+              {/* Assert Results */}
+              {testResult && (assertExpectedStatus.trim() || assertMaxMs.trim()) && (
+                <div className="flex flex-wrap gap-2 text-[11px] font-mono">
+                  {assertExpectedStatus.trim() && (() => {
+                    const pass = testResult.status === Number(assertExpectedStatus);
+                    return (
+                      <span
+                        className={`rounded px-2 py-0.5 border ${
+                          pass
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                            : "border-rose-500/30 bg-rose-500/10 text-rose-400"
+                        }`}
+                      >
+                        {pass ? "PASS" : "FAIL"} status == {assertExpectedStatus}
+                      </span>
+                    );
+                  })()}
+                  {assertMaxMs.trim() && (() => {
+                    const pass = testResult.durationMs <= Number(assertMaxMs);
+                    return (
+                      <span
+                        className={`rounded px-2 py-0.5 border ${
+                          pass
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                            : "border-rose-500/30 bg-rose-500/10 text-rose-400"
+                        }`}
+                      >
+                        {pass ? "PASS" : "FAIL"} {testResult.durationMs}ms &lt;= {assertMaxMs}ms
+                      </span>
+                    );
+                  })()}
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -2073,6 +2336,63 @@ export default function MockStudio() {
         </section>
       </div>
 
+      {/* Runner Modal */}
+      <RunnerModal
+        open={runnerOpen}
+        onClose={() => setRunnerOpen(false)}
+        origin={origin}
+        projectId={activeProjectId}
+        projectName={activeProject?.name || "mock-api"}
+        endpoints={endpoints}
+      />
+
+      {/* Environments Modal */}
+      {envOpen && (
+        <div
+          onClick={() => setEnvOpen(false)}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-lg border border-zinc-800 bg-zinc-950 shadow-2xl overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-medium text-zinc-100">
+                  Variáveis de Ambiente (Env)
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Use {"{{chave}}"} na URL, Auth, Headers ou Body do Testador.
+                </p>
+              </div>
+              <button
+                onClick={() => setEnvOpen(false)}
+                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <textarea
+                rows={7}
+                value={envVarsText}
+                onChange={(e) => setEnvVarsText(e.target.value)}
+                spellCheck={false}
+                className="w-full rounded-md border border-zinc-800 bg-zinc-900/60 p-3 text-xs font-mono text-zinc-200 focus:border-zinc-600 focus:outline-none resize-none"
+              />
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setEnvOpen(false)}
+                  className="h-8 px-4 rounded bg-zinc-100 hover:bg-white text-xs font-medium text-zinc-950 cursor-pointer"
+                >
+                  Pronto
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Guide Modal */}
       <GuideModal
         open={guideOpen}
@@ -2166,6 +2486,7 @@ export default function MockStudio() {
                     { key: "users", label: "Users CRUD", sub: "5 rotas + Faker" },
                     { key: "tasks", label: "Tasks / Kanban", sub: "5 rotas + status" },
                     { key: "orders", label: "E-commerce Orders", sub: "5 rotas + valores" },
+                    { key: "graphql", label: "GraphQL Mock", sub: "GetUsers & CreateOrder" },
                   ].map((item) => (
                     <button
                       key={item.key}

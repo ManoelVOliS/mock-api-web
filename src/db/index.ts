@@ -36,6 +36,9 @@ export async function ensureDb() {
       response_body TEXT NOT NULL DEFAULT '{}',
       rules_json TEXT NOT NULL DEFAULT '[]',
       required_fields TEXT NOT NULL DEFAULT '',
+      webhook_url TEXT NOT NULL DEFAULT '',
+      webhook_delay_ms INTEGER NOT NULL DEFAULT 1500,
+      webhook_body TEXT NOT NULL DEFAULT '{"event":"completed","id":"{{uuid}}","timestamp":"{{isoDate}}"}',
       enabled INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
@@ -109,6 +112,18 @@ export async function ensureDb() {
     );
   } catch {
     // Column already exists
+  }
+
+  for (const sql of [
+    `ALTER TABLE endpoints ADD COLUMN webhook_url TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE endpoints ADD COLUMN webhook_delay_ms INTEGER NOT NULL DEFAULT 1500`,
+    `ALTER TABLE endpoints ADD COLUMN webhook_body TEXT NOT NULL DEFAULT '{"event":"completed","id":"{{uuid}}","timestamp":"{{isoDate}}"}'`,
+  ]) {
+    try {
+      await client.execute(sql);
+    } catch {
+      // Column already exists
+    }
   }
 
   initialized = true;

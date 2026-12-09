@@ -57,6 +57,20 @@ export async function POST(
       typeof body?.rulesJson === "string" ? body.rulesJson : "[]";
     const requiredFields =
       typeof body?.requiredFields === "string" ? body.requiredFields.trim() : "";
+    const webhookUrl =
+      typeof body?.webhookUrl === "string" ? body.webhookUrl.trim() : "";
+    const webhookDelayMs = Math.min(
+      10000,
+      Math.max(0, Number(body?.webhookDelayMs) || 1500)
+    );
+    const webhookBody =
+      typeof body?.webhookBody === "string"
+        ? body.webhookBody
+        : JSON.stringify(
+            { event: "completed", id: "{{uuid}}", timestamp: "{{isoDate}}" },
+            null,
+            2
+          );
     const enabled = body?.enabled !== false;
 
     const now = new Date();
@@ -72,6 +86,9 @@ export async function POST(
       responseBody,
       rulesJson,
       requiredFields,
+      webhookUrl,
+      webhookDelayMs,
+      webhookBody,
       enabled,
       createdAt: now,
       updatedAt: now,

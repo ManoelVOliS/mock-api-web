@@ -50,6 +50,18 @@ export async function PATCH(
     if (body?.requiredFields !== undefined) {
       updates.requiredFields = String(body.requiredFields).trim();
     }
+    if (body?.webhookUrl !== undefined) {
+      updates.webhookUrl = String(body.webhookUrl).trim();
+    }
+    if (body?.webhookDelayMs !== undefined) {
+      updates.webhookDelayMs = Math.min(
+        10000,
+        Math.max(0, Number(body.webhookDelayMs) || 0)
+      );
+    }
+    if (body?.webhookBody !== undefined) {
+      updates.webhookBody = String(body.webhookBody);
+    }
     if (body?.enabled !== undefined) {
       updates.enabled = Boolean(body.enabled);
     }

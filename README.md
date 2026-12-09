@@ -19,8 +19,10 @@ Inspirado no melhor do **Mocki**, **Mockfly**, **Mockonline** e **Postman**, o *
 - **Proxy Mode (Passthrough):** encaminhe rotas não mockadas para uma API real (com proteção SSRF contra hosts privados/loopback).
 - **Chaos / Flaky Mode:** simule falhas aleatórias (`0–100%`) retornando `503 Service Unavailable` para testar retries no frontend.
 - **Gerador Rápido de Recursos:** presets prontos (`Auth JWT`, `Users`, `Tasks`, `Orders`) e DSL local (`customers: name, email, city, active`) gerando 5 rotas REST em 1 clique.
-- **Importação & Exportação:** importe **OpenAPI 3.x**, **Postman Collection v2.1** ou **JSON simples**; exporte backup `.mockapi.json` ou especificação **OpenAPI 3.0.3 (Swagger)**.
-- **Testador Embutido + Request Inspector:** envie requisições com atalho `⌘↵`, veja resposta com syntax highlight (`status`, `ms`, `bytes`), headers e histórico detalhado de chamadas.
+- **Importação & Exportação:** importe **OpenAPI 3.x**, **Postman Collection v2.1** ou **JSON simples**; exporte backup `.mockapi.json`, especificação **OpenAPI 3.0.3 (Swagger)** ou coleção **`.bru` (formato Bruno / Git-friendly)**.
+- **Testador de APIs Reais + Estilo Bruno:** teste mocks locais ou **qualquer API externa (`https://...`)** sem CORS via `/api/client-proxy`, com **Variáveis de Ambiente (`Env`)**, **Auth Helper (`Bearer` / `API Key`)**, **Asserts (`PASS`/`FAIL`)** e **Collection Runner (`Rodar Tudo`)**.
+- **Webhooks & GraphQL Mock:** dispare callbacks `POST` assíncronos após responder um endpoint e roteie queries/mutations GraphQL em `POST /api/m/:projectId/graphql` por `operationName`.
+- **Produtividade Frontend:** geração automática de **TypeScript `interface`** + **Zod Schema** na aba Snippets, **validação `422`** de campos obrigatórios e **Perfis Globais** (`Normal`, `3G Lento`, `Caos 30%`, `Offline 503`).
 - **MCP Server Local (`mcp/server.mjs`):** conecte direto no **Cursor**, **Claude Code**, **VS Code** ou **Antigravity** para criar mocks por linguagem natural sem sair da IDE.
 - **Guia Interativo Embutido:** clique em **Guia** na barra superior para consultar exemplos e configs copiáveis.
 

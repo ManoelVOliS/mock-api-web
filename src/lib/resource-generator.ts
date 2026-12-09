@@ -190,4 +190,46 @@ export const RESOURCE_PRESETS: Record<
     description: "5 rotas REST para pedidos com valor e cliente",
     endpoints: () => generateFromDsl("orders: customerName, email, amount, status, paid"),
   },
+  graphql: {
+    label: "GraphQL (GetUsers / CreateOrder)",
+    description: "Operações GraphQL em POST /graphql",
+    endpoints: () => [
+      {
+        method: "POST",
+        path: "/graphql/GetUsers",
+        statusCode: 200,
+        responseBody: JSON.stringify(
+          {
+            users: {
+              $repeat: 4,
+              $item: {
+                id: "{{uuid}}",
+                name: "{{faker.person.fullName}}",
+                email: "{{faker.internet.email}}",
+              },
+            },
+          },
+          null,
+          2
+        ),
+      },
+      {
+        method: "POST",
+        path: "/graphql/CreateOrder",
+        statusCode: 200,
+        responseBody: JSON.stringify(
+          {
+            createOrder: {
+              id: "{{uuid}}",
+              status: "CONFIRMED",
+              total: "{{faker.commerce.price}}",
+              createdAt: "{{isoDate}}",
+            },
+          },
+          null,
+          2
+        ),
+      },
+    ],
+  },
 };

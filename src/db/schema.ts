@@ -25,6 +25,11 @@ export const endpoints = sqliteTable("endpoints", {
   responseBody: text("response_body").notNull().default("{}"),
   rulesJson: text("rules_json").notNull().default("[]"),
   requiredFields: text("required_fields").notNull().default(""),
+  webhookUrl: text("webhook_url").notNull().default(""),
+  webhookDelayMs: integer("webhook_delay_ms").notNull().default(1500),
+  webhookBody: text("webhook_body")
+    .notNull()
+    .default('{"event":"completed","id":"{{uuid}}","timestamp":"{{isoDate}}"}'),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),

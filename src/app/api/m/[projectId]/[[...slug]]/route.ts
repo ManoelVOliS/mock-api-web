@@ -111,21 +111,7 @@ async function handleMockRequest(
 
   let matchedEndpoint: (typeof candidates)[number] | null = null;
   let matchedParams: Record<string, string> = {};
-
-  for (const ep of candidates) {
-    const res = matchPath(ep.path, actualPath);
-    if (res.matched) {
-      if (res.exact) {
-        matchedEndpoint = ep;
-        matchedParams = res.params;
-        break;
-      }
-      if (!matchedEndpoint) {
-        matchedEndpoint = ep;
-        matchedParams = res.params;
-      }
-    }
-  }
+  let isGraphqlRequest = false;
 
   const queryObj: Record<string, string> = {};
   request.nextUrl.searchParams.forEach((value, key) => {
@@ -144,6 +130,50 @@ async function handleMockRequest(
       reqBodyText = text || null;
     } catch {
       reqBodyText = null;
+    }
+  }
+
+  // GraphQL Mock routing: POST /api/m/:projectId/graphql -> matches POST /graphql/<operationName>
+  if (method === "POST" && actualPath === "/graphql" && reqBodyText) {
+    try {
+      const gql = JSON.parse(reqBodyText) as {
+        query?: string;
+        operationName?: string;
+      };
+      let opName = gql.operationName?.trim() || "";
+      if (!opName && typeof gql.query === "string") {
+        const m = gql.query.match(/(?:query|mutation)\s+([a-zA-Z0-9_]+)/);
+        if (m) opName = m[1];
+      }
+      if (opName) {
+        const gqlPath = `/graphql/${opName}`;
+        const gqlMatch = candidates.find(
+          (ep) => normalizePath(ep.path).toLowerCase() === gqlPath.toLowerCase()
+        );
+        if (gqlMatch) {
+          matchedEndpoint = gqlMatch;
+          isGraphqlRequest = true;
+        }
+      }
+    } catch {
+      // Fall through to standard matching
+    }
+  }
+
+  if (!matchedEndpoint) {
+    for (const ep of candidates) {
+      const res = matchPath(ep.path, actualPath);
+      if (res.matched) {
+        if (res.exact) {
+          matchedEndpoint = ep;
+          matchedParams = res.params;
+          break;
+        }
+        if (!matchedEndpoint) {
+          matchedEndpoint = ep;
+          matchedParams = res.params;
+        }
+      }
     }
   }
 
@@ -433,12 +463,82 @@ async function handleMockRequest(
     responseHeaders.set("X-Mock-Rule-Id", matchedRule.id);
   }
 
-  const renderedBody = renderDynamicResponse(
+  let renderedBody = renderDynamicResponse(
     finalBodyTemplate,
     matchedParams,
     queryObj,
     reqHeadersObj
   );
+
+  if (isGraphqlRequest) {
+    responseHeaders.set("X-Mock-Mode", "graphql");
+    try {
+      const parsed = JSON.parse(renderedBody);
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        !("data" in parsed) &&
+        !("errors" in parsed)
+      ) {
+        renderedBody = JSON.stringify({ data: parsed }, null, 2);
+      }
+    } catch {
+      // keep raw
+    }
+  }
+
+  // Async Webhook Callback Simulator (non-blocking)
+  if (
+    matchedEndpoint.webhookUrl &&
+    /^https?:\/\//i.test(matchedEndpoint.webhookUrl) &&
+    !isBlockedProxyHost(matchedEndpoint.webhookUrl)
+  ) {
+    const whUrl = matchedEndpoint.webhookUrl;
+    const whDelay = Math.min(10000, Math.max(0, matchedEndpoint.webhookDelayMs || 0));
+    const whBody = renderDynamicResponse(
+      matchedEndpoint.webhookBody || "{}",
+      matchedParams,
+      queryObj,
+      reqHeadersObj
+    );
+    const epId = matchedEndpoint.id;
+
+    setTimeout(async () => {
+      const whStart = Date.now();
+      let whStatus = 0;
+      try {
+        const whRes = await fetch(whUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Mock-Webhook": "true",
+            "X-Mock-Endpoint-Id": epId,
+          },
+          body: whBody,
+        });
+        whStatus = whRes.status;
+      } catch {
+        whStatus = 502;
+      }
+      try {
+        await db.insert(requestLogs).values({
+          id: nanoid(10),
+          projectId,
+          endpointId: epId,
+          method: "WEBHOOK",
+          path: whUrl,
+          statusCode: whStatus,
+          durationMs: Date.now() - whStart,
+          requestHeadersJson: JSON.stringify({ "X-Mock-Webhook": "true" }),
+          requestBody: whBody,
+          queryJson: "{}",
+          createdAt: new Date(),
+        });
+      } catch {
+        // Ignore logging errors in background callback
+      }
+    }, whDelay);
+  }
 
   const durationMs = Date.now() - start;
   await db.insert(requestLogs).values({
