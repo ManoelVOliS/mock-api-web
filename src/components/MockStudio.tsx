@@ -267,6 +267,7 @@ export default function MockStudio() {
   const [origin, setOrigin] = useState("http://localhost:3000");
 
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const loadedEndpointIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -347,7 +348,13 @@ export default function MockStudio() {
   }, [endpoints, searchQuery]);
 
   useEffect(() => {
-    if (!activeEndpoint) return;
+    if (!activeEndpoint) {
+      loadedEndpointIdRef.current = null;
+      return;
+    }
+    if (loadedEndpointIdRef.current === activeEndpoint.id) return;
+    loadedEndpointIdRef.current = activeEndpoint.id;
+
     setMethod(activeEndpoint.method);
     setPath(activeEndpoint.path);
     setStatusCode(activeEndpoint.statusCode);

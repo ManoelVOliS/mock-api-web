@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseImportPayload } from "../src/lib/importer.ts";
-import { generateFromDsl, RESOURCE_PRESETS } from "../src/lib/resource-generator.ts";
+import { parseImportPayload } from "../src/lib/importer";
+import { generateFromDsl, RESOURCE_PRESETS } from "../src/lib/resource-generator";
 
 describe("importer: OpenAPI, Postman & JSON", () => {
   it("detects and parses OpenAPI 3.x specs", () => {

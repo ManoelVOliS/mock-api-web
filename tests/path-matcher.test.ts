@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { matchPath, normalizePath } from "../src/lib/path-matcher.ts";
+import { matchPath, normalizePath } from "../src/lib/path-matcher";
 
 describe("path-matcher", () => {
   it("normalizes leading and trailing slashes", () => {

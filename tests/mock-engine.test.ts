@@ -4,7 +4,7 @@ import {
   evaluateRules,
   renderDynamicResponse,
   type MockRule,
-} from "../src/lib/mock-engine.ts";
+} from "../src/lib/mock-engine";
 
 describe("mock-engine: templates & Faker.js", () => {
   it("replaces uuid, isoDate, param, query, header and faker placeholders", () => {

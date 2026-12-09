@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { generateTsAndZod } from "../src/lib/code-gen.ts";
+import { generateTsAndZod } from "../src/lib/code-gen";
 
 describe("code-gen: TypeScript & Zod", () => {
   it("generates TypeScript interface and Zod schema including $repeat arrays", () => {
