@@ -15,8 +15,8 @@ export default function JsonHighlight({ code }: JsonHighlightProps) {
   let match: RegExpExecArray | null;
   let key = 0;
 
-  TOKEN_REGEX.lastIndex = 0;
-  while ((match = TOKEN_REGEX.exec(code)) !== null) {
+  const regex = new RegExp(TOKEN_REGEX.source, "g");
+  while ((match = regex.exec(code)) !== null) {
     if (match.index > lastIndex) {
       parts.push(
         <span key={key++} className="text-zinc-500">
@@ -48,7 +48,7 @@ export default function JsonHighlight({ code }: JsonHighlightProps) {
       </span>
     );
 
-    lastIndex = TOKEN_REGEX.lastIndex;
+    lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < code.length) {
