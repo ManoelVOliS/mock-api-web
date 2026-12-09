@@ -11,7 +11,7 @@ interface GuideModalProps {
   projectId: string | null;
 }
 
-type GuideTab = "quickstart" | "faker" | "rules" | "crud-proxy" | "mcp";
+type GuideTab = "quickstart" | "faker" | "rules" | "crud-proxy" | "bruno" | "mcp";
 
 export default function GuideModal({
   open,
@@ -71,6 +71,7 @@ export default function GuideModal({
     { id: "faker", label: "Faker & $repeat" },
     { id: "rules", label: "Regras & Chaos" },
     { id: "crud-proxy", label: "Banco CRUD & Proxy" },
+    { id: "bruno", label: "API Real, Runner & GraphQL" },
     { id: "mcp", label: "MCP Server" },
   ];
 
@@ -350,6 +351,57 @@ export default function GuideModal({
                   mockada nem no Banco CRUD será encaminhada automaticamente para esse destino
                   com CORS liberado e registrada nos Logs.
                 </p>
+              </div>
+            </>
+          )}
+
+          {tab === "bruno" && (
+            <>
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-medium text-zinc-100">
+                  Testador de APIs Reais + Estilo Bruno
+                </h3>
+                <p className="text-zinc-400">
+                  Cole qualquer URL externa (ex.:{" "}
+                  <code className="text-zinc-200">https://jsonplaceholder.typicode.com/todos/1</code>)
+                  no Testador — o servidor faz o proxy sem CORS. Use{" "}
+                  <strong className="text-zinc-200">Env</strong> (salvo no navegador) para
+                  variáveis como <code>{"{{token}}"}</code>, escolha o{" "}
+                  <strong className="text-zinc-200">Auth Helper</strong> (Bearer / API Key) e
+                  defina <strong className="text-zinc-200">Asserts</strong> (status esperado e
+                  latência máxima).
+                </p>
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-zinc-800/80">
+                <h3 className="text-sm font-medium text-zinc-100">
+                  Collection Runner & Exportação .bru
+                </h3>
+                <p className="text-zinc-400">
+                  Clique em <strong className="text-zinc-200">Runner</strong> no header para
+                  disparar todas as rotas ativas em sequência com relatório{" "}
+                  <code className="text-emerald-400">PASS</code> /{" "}
+                  <code className="text-rose-400">FAIL</code> ou baixar o arquivo{" "}
+                  <code>.bru</code> para versionar no Git.
+                </p>
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-zinc-800/80">
+                <h3 className="text-sm font-medium text-zinc-100">
+                  Webhooks Assíncronos & GraphQL Mock
+                </h3>
+                <ul className="list-disc list-inside space-y-1 text-zinc-400">
+                  <li>
+                    <strong className="text-zinc-200">Webhook:</strong> na aba{" "}
+                    <code>Webhook</code> do editor, configure URL, delay e payload JSON para
+                    disparar callbacks <code>POST</code> após cada chamada.
+                  </li>
+                  <li>
+                    <strong className="text-zinc-200">GraphQL:</strong> envie{" "}
+                    <code>POST {baseUrl}/graphql</code> com <code>operationName</code> — o motor
+                    roteia automaticamente para <code>POST /graphql/&lt;operationName&gt;</code>.
+                  </li>
+                </ul>
               </div>
             </>
           )}

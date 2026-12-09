@@ -271,8 +271,16 @@ export default function MockStudio() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
+      const savedEnv = window.localStorage.getItem("mockapi_env_vars");
+      if (savedEnv) setEnvVarsText(savedEnv);
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("mockapi_env_vars", envVarsText);
+    }
+  }, [envVarsText]);
 
   const loadProjects = useCallback(async () => {
     const res = await fetch("/api/projects");
