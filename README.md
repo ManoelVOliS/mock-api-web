@@ -78,11 +78,3 @@ DATABASE_URL=libsql://seu-banco.turso.io
 DATABASE_AUTH_TOKEN=seu-token-turso
 ```
 
----
-
-## Documentação da Evolução
-
-- [Dia 1 — Setup, Motor de Mock API e MVP](./docs/DIA-1.md)
-- [Dia 2 — Design Unslop, Faker.js e Regras Condicionais](./docs/DIA-2.md)
-- [Dia 3 — Import/Export, CRUD Stateful, Proxy, Gerador, OpenAPI, Chaos e MCP](./docs/DIA-3.md)
-- [Guia do MCP Server](./docs/MCP.md)
